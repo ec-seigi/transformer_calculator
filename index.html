@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>容量・電流 計算ツール</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --accent: #1e293b;
+      --accent-indigo: #2563eb;
+      --accent-indigo-subtle: #eff6ff;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 58px;
+      padding: 8px 0;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .app-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    /* Main Nav Tabs */
+    .nav-tabs {
+      display: inline-flex;
+      background-color: var(--surface-subtle);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+
+    .nav-tabs button {
+      border: none;
+      background: transparent;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .nav-tabs button:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-tabs button.active {
+      background-color: var(--surface);
+      color: var(--accent-indigo);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Segmented Control */
+    .segmented {
+      display: inline-flex;
+      background-color: var(--surface-subtle);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .segmented button:hover {
+      color: var(--text-primary);
+    }
+
+    .segmented button.active {
+      background-color: var(--surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Main Layout */
+    main {
+      padding: 24px 0 56px;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Card */
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .card + .card,
+    .section-gap {
+      margin-top: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .card-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Flow Diagram Layout: 一次側 => トランス/変換器 => 二次側 */
+    .flow-diagram {
+      display: grid;
+      grid-template-columns: 1fr 28px 1.15fr 28px 1fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 820px) {
+      .flow-diagram {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+    }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 18px;
+      font-weight: 700;
+      user-select: none;
+    }
+
+    @media (max-width: 820px) {
+      .flow-arrow {
+        transform: rotate(90deg);
+        height: 20px;
+      }
+    }
+
+    .stage-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background-color: var(--surface);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .stage-box.is-center {
+      background-color: #fafbfd;
+      border-color: var(--border-strong);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    .stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stage-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stage-step {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background-color: var(--surface-subtle);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .stage-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .req-badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--accent-indigo);
+      background-color: var(--accent-indigo-subtle);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .calc-badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: #0f766e;
+      background-color: #f0fdfa;
+      border: 1px solid #ccfbf1;
+      padding: 0px 6px;
+      border-radius: 4px;
+    }
+
+    /* Inline mini-switch */
+    .mini-switch {
+      display: inline-flex;
+      background-color: var(--surface-subtle);
+      padding: 2px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+    }
+
+    .mini-switch button {
+      border: none;
+      background: transparent;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .mini-switch button.active {
+      background-color: var(--surface);
+      color: var(--accent-indigo);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-wrap input {
+      width: 100%;
+      height: 40px;
+      padding: 0 42px 0 12px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      background-color: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input-wrap input:focus {
+      border-color: var(--accent-indigo);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .input-unit {
+      position: absolute;
+      right: 11px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* Output Readout Box inside Flow Stage */
+    .output-box {
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .output-box.is-highlight {
+      background-color: var(--accent-indigo-subtle);
+      border-color: #bfdbfe;
+    }
+
+    .output-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .output-val {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .output-unit {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-left: 3px;
+    }
+
+    .output-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .pill:hover {
+      border-color: var(--border-strong);
+      background-color: var(--surface-subtle);
+      color: var(--text-primary);
+    }
+
+    .delta-badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--accent-indigo);
+      background-color: #ffffff;
+      border: 1px solid #bfdbfe;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .delta-badge.hidden {
+      display: none;
+    }
+
+    /* Split Grid for Options & Memo */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .split-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Options List & Toggle Switch */
+    .option-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .option-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background-color: var(--surface);
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .option-item.is-off {
+      background-color: #fcfdfe;
+    }
+
+    .option-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      flex: 1;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--border-strong);
+      transition: 0.2s;
+      border-radius: 20px;
+    }
+
+    .slider::before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--accent-indigo);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(16px);
+    }
+
+    .option-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .option-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .option-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .option-right input {
+      width: 64px;
+      height: 30px;
+      padding: 0 8px;
+      text-align: right;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--surface);
+      outline: none;
+    }
+
+    .option-right input:focus {
+      border-color: var(--accent-indigo);
+    }
+
+    .option-item.is-off .option-right input {
+      opacity: 0.45;
+      background-color: var(--surface-subtle);
+    }
+
+    .option-unit {
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 16px;
+    }
+
+    /* Memo Box */
+    .memo-box {
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .memo-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .memo-formula {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      word-break: break-all;
+    }
+
+    .memo-base-eq {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .btn-copy {
+      border: 1px solid var(--border-strong);
+      background-color: var(--surface);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-copy:hover {
+      background-color: var(--surface-subtle);
+    }
+
+    /* Learning Page Styles */
+    .learn-hero {
+      background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+
+    .learn-hero h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .learn-hero p {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .learn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    @media (max-width: 760px) {
+      .learn-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .learn-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .learn-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-indigo);
+      background-color: var(--accent-indigo-subtle);
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .learn-card h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    .learn-card p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .formula-box {
+      background-color: var(--surface-subtle);
+      border-left: 3px solid var(--accent-indigo);
+      padding: 10px 14px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      margin: 10px 0;
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    .formula-box .eq {
+      font-weight: 700;
+      font-size: 14px;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .learn-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .learn-list li {
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding-left: 16px;
+      position: relative;
+    }
+
+    .learn-list li::before {
+      content: "•";
+      color: var(--accent-indigo);
+      font-weight: 700;
+      position: absolute;
+      left: 0;
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+
+    .compare-table th,
+    .compare-table td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+
+    .compare-table th {
+      background-color: var(--surface-subtle);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background-color: var(--text-primary);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container header-inner">
+      <div class="header-left">
+        <span class="app-title">トランス・周波数変換器 容量・電流計算</span>
+        <nav class="nav-tabs" role="tablist" aria-label="ページ切替">
+          <button type="button" id="tab-calc" class="active" role="tab" aria-selected="true">計算ツール</button>
+          <button type="button" id="tab-learn" role="tab" aria-selected="false">基礎知識</button>
+        </nav>
+      </div>
+      <div class="segmented" id="header-mode-group" role="group" aria-label="計算モード切替">
+        <button type="button" id="mode-basic" class="active">基本計算</button>
+        <button type="button" id="mode-practical">実務補正ON</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ==========================================
+         タブ1：計算ツール
+         ========================================== -->
+    <div id="panel-calc" class="tab-panel active">
+      <!-- 1. 系統フロー図：一次側 ⇒ トランス・変換器 ⇒ 二次側 -->
+      <section class="card">
+        <div class="card-header">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span class="card-title">系統フロー（一次側 ⇒ トランス・変換器 ⇒ 二次側）</span>
+            <div class="mini-switch" role="group" aria-label="計算起点の切替">
+              <button type="button" id="src-amp" class="active">二次電流(A)から容量算出</button>
+              <button type="button" id="src-kva">定格容量(kVA)から電流算出</button>
+            </div>
+          </div>
+          <div class="segmented" role="group" aria-label="相数選択">
+            <button type="button" id="phase-3" class="active">三相 (3φ)</button>
+            <button type="button" id="phase-1">単相 (1φ)</button>
+          </div>
+        </div>
+
+        <div class="flow-diagram">
+          <!-- ① 一次側（入力） -->
+          <div class="stage-box">
+            <div class="stage-head">
+              <span class="stage-name"><span class="stage-step">一次側</span> 入力</span>
+              <span class="card-meta mono" id="in-stage-meta">電源側</span>
+            </div>
+
+            <div class="stage-body">
+              <!-- 一次電圧（入力） -->
+              <div class="field">
+                <label class="field-label" for="in-volt">
+                  <span>入力電圧</span>
+                  <span class="req-badge">入力</span>
+                </label>
+                <div class="input-wrap">
+                  <input id="in-volt" type="number" step="any" min="1" value="200" class="tabular" />
+                  <span class="input-unit mono">V</span>
+                </div>
+                <div class="pills">
+                  <button type="button" class="pill mono" data-target="in-volt" data-val="200">200</button>
+                  <button type="button" class="pill mono" data-target="in-volt" data-val="220">220</button>
+                  <button type="button" class="pill mono" data-target="in-volt" data-val="380">380</button>
+                  <button type="button" class="pill mono" data-target="in-volt" data-val="400">400</button>
+                  <button type="button" class="pill mono" data-target="in-volt" data-val="6600">6600</button>
+                </div>
+              </div>
+
+              <!-- 一次電流（自動算出） -->
+              <div class="field">
+                <div class="field-label">
+                  <span>一次電流</span>
+                  <span class="calc-badge">自動算出</span>
+                </div>
+                <div class="output-box">
+                  <div class="output-main">
+                    <div>
+                      <span class="output-val tabular" id="res-in-amp">759.3</span>
+                      <span class="output-unit mono">A</span>
+                    </div>
+                    <span class="delta-badge mono hidden" id="delta-in-amp">+0.0 A</span>
+                  </div>
+                  <div class="output-sub">
+                    <span id="sub-in-volt">入力 380V 時</span>
+                    <span class="mono" id="base-in-amp-label"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-arrow" aria-hidden="true">⇒</div>
+
+          <!-- ② トランス・周波数変換器（容量） -->
+          <div class="stage-box is-center">
+            <div class="stage-head">
+              <span class="stage-name"><span class="stage-step">機器</span> トランス・変換器</span>
+              <span class="card-meta mono" id="memo-volt-ratio">昇圧比 1.11</span>
+            </div>
+
+            <div class="stage-body">
+              <!-- パターンA：必要容量（自動算出） -->
+              <div class="field" id="center-calc-group">
+                <div class="field-label">
+                  <span>必要容量</span>
+                  <span class="calc-badge">自動算出</span>
+                </div>
+                <div class="output-box is-highlight">
+                  <div class="output-main">
+                    <div>
+                      <span class="output-val tabular" id="res-kva">499.8</span>
+                      <span class="output-unit mono">kVA</span>
+                    </div>
+                    <span class="delta-badge mono hidden" id="delta-kva">+0.0 kVA</span>
+                  </div>
+                  <div class="output-sub">
+                    <span id="sub-kva-note">二次側基準</span>
+                    <span class="mono" id="base-kva-label"></span>
+                  </div>
+                </div>
+                <div class="output-sub" style="padding: 4px 2px 0;">
+                  <span>標準定格目安 (100kVA以上は50刻み)</span>
+                  <strong class="mono" style="color: var(--text-primary); font-size: 13px;" id="std-kva">500 kVA</strong>
+                </div>
+              </div>
+
+              <!-- パターンB：定格容量（入力） -->
+              <div class="field" id="center-input-group" style="display: none;">
+                <label class="field-label" for="in-kva">
+                  <span>機器・トランス定格容量</span>
+                  <span class="req-badge">入力</span>
+                </label>
+                <div class="input-wrap">
+                  <input id="in-kva" type="number" step="any" min="0.1" value="600" class="tabular" />
+                  <span class="input-unit mono">kVA</span>
+                </div>
+                <div class="pills">
+                  <button type="button" class="pill mono" data-target="in-kva" data-val="100">100</button>
+                  <button type="button" class="pill mono" data-target="in-kva" data-val="300">300</button>
+                  <button type="button" class="pill mono" data-target="in-kva" data-val="500">500</button>
+                  <button type="button" class="pill mono" data-target="in-kva" data-val="600">600</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-arrow" aria-hidden="true">⇒</div>
+
+          <!-- ③ 二次側（出力） -->
+          <div class="stage-box">
+            <div class="stage-head">
+              <span class="stage-name"><span class="stage-step">二次側</span> 出力</span>
+              <span class="card-meta mono">負荷側</span>
+            </div>
+
+            <div class="stage-body">
+              <!-- 二次電圧（入力） -->
+              <div class="field">
+                <label class="field-label" for="out-volt">
+                  <span>出力電圧</span>
+                  <span class="req-badge">入力</span>
+                </label>
+                <div class="input-wrap">
+                  <input id="out-volt" type="number" step="any" min="1" value="380" class="tabular" />
+                  <span class="input-unit mono">V</span>
+                </div>
+                <div class="pills">
+                  <button type="button" class="pill mono" data-target="out-volt" data-val="200">200</button>
+                  <button type="button" class="pill mono" data-target="out-volt" data-val="220">220</button>
+                  <button type="button" class="pill mono" data-target="out-volt" data-val="380">380</button>
+                  <button type="button" class="pill mono" data-target="out-volt" data-val="400">400</button>
+                </div>
+              </div>
+
+              <!-- パターンA：二次側 必要電流（入力） -->
+              <div class="field" id="right-input-group">
+                <label class="field-label" for="out-amp">
+                  <span>必要電流（負荷電流）</span>
+                  <span class="req-badge">入力</span>
+                </label>
+                <div class="input-wrap">
+                  <input id="out-amp" type="number" step="any" min="0.1" value="100" class="tabular" />
+                  <span class="input-unit mono">A</span>
+                </div>
+              </div>
+
+              <!-- パターンB：二次側 流せる上限電流（自動算出） -->
+              <div class="field" id="right-calc-group" style="display: none;">
+                <div class="field-label">
+                  <span>流せる電流（上限）</span>
+                  <span class="calc-badge">自動算出</span>
+                </div>
+                <div class="output-box is-highlight">
+                  <div class="output-main">
+                    <div>
+                      <span class="output-val tabular" id="res-out-amp">824.8</span>
+                      <span class="output-unit mono">A</span>
+                    </div>
+                    <span class="delta-badge mono hidden" id="delta-out-amp">-0.0 A</span>
+                  </div>
+                  <div class="output-sub">
+                    <span id="sub-out-amp-note">定格100%時</span>
+                    <span class="mono" id="base-out-amp-label"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 実務補正オプション & 計算式・根拠メモ -->
+      <div class="split-grid section-gap">
+        
+        <!-- 左側：実務補正オプション（デフォルト全OFF） -->
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">実務補正オプション</span>
+            <span class="card-meta" id="opt-status">すべてOFF（基本計算）</span>
+          </div>
+
+          <div class="option-list">
+            <!-- ① 一次側 電圧低下考慮 -->
+            <div class="option-item is-off" id="row-drop">
+              <label class="option-left" for="sw-drop">
+                <span class="switch">
+                  <input id="sw-drop" type="checkbox" />
+                  <span class="slider"></span>
+                </span>
+                <div>
+                  <div class="option-label">一次側 電圧低下考慮</div>
+                  <div class="option-sub">電源電圧低下時の最大入力電流を算出</div>
+                </div>
+              </label>
+              <div class="option-right">
+                <span class="option-unit mono">-</span>
+                <input id="val-drop" type="number" step="0.5" min="0" max="50" value="10" class="tabular" />
+                <span class="option-unit mono">%</span>
+              </div>
+            </div>
+
+            <!-- ② 変換効率・ロス考慮 -->
+            <div class="option-item is-off" id="row-eff">
+              <label class="option-left" for="sw-eff">
+                <span class="switch">
+                  <input id="sw-eff" type="checkbox" />
+                  <span class="slider"></span>
+                </span>
+                <div>
+                  <div class="option-label">変換効率・ロス考慮</div>
+                  <div class="option-sub">機器損失分を入力容量・一次電流へ加算</div>
+                </div>
+              </label>
+              <div class="option-right">
+                <input id="val-eff" type="number" step="0.5" min="50" max="100" value="95" class="tabular" />
+                <span class="option-unit mono">%</span>
+              </div>
+            </div>
+
+            <!-- ③ 設計余裕率 -->
+            <div class="option-item is-off" id="row-margin">
+              <label class="option-left" for="sw-margin">
+                <span class="switch">
+                  <input id="sw-margin" type="checkbox" />
+                  <span class="slider"></span>
+                </span>
+                <div>
+                  <div class="option-label">設計余裕率</div>
+                  <div class="option-sub" id="sub-margin">連続定格余裕・将来負荷増の割り増し</div>
+                </div>
+              </label>
+              <div class="option-right">
+                <input id="val-margin" type="number" step="0.05" min="1.0" max="3.0" value="1.2" class="tabular" />
+                <span class="option-unit mono">倍</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右側：計算式・根拠メモ -->
+        <section class="card">
+          <div class="card-header">
+            <span class="card-title">計算式・根拠メモ</span>
+            <button type="button" class="btn-copy" id="btn-copy">結果をコピー</button>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="memo-box">
+              <div class="memo-title">
+                <span id="memo1-title">必要容量 S (kVA)</span>
+                <span class="mono" id="memo-phase-label">3φ 4W/3W</span>
+              </div>
+              <div class="memo-formula mono" id="memo1-eq">
+                1.732 × 420 V × 687 A ÷ 1000 = 499.8 kVA
+              </div>
+              <div class="memo-base-eq mono" id="memo1-base">
+                基本公式: S = √3 × V_out × I_out ÷ 1000
+              </div>
+            </div>
+
+            <div class="memo-box">
+              <div class="memo-title">
+                <span id="memo2-title">一次側 入力電流 I_in (A)</span>
+                <span class="mono">一次側算出</span>
+              </div>
+              <div class="memo-formula mono" id="memo2-eq">
+                (499.8 kVA × 1000) ÷ (1.732 × 380 V) = 759.3 A
+              </div>
+              <div class="memo-base-eq mono" id="memo2-base">
+                基本公式: I_in = (S × 1000) ÷ (√3 × V_in)
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ==========================================
+         タブ2：初学者のための基礎知識（学習ページ）
+         ========================================== -->
+    <div id="panel-learn" class="tab-panel">
+      <div class="learn-hero">
+        <h2>トランス・周波数変換器の「容量(kVA)と電流(A)」入門ガイド</h2>
+        <p>
+          電気設備の仕様書や銘板に出てくる「kVA（キロボルトアンペア）」の意味と、電圧・電流の計算方法、現場で失敗しないための注意点をわかりやすくまとめました。
+        </p>
+      </div>
+
+      <div class="learn-grid">
+        <!-- 1. kVAとはどういう単位か -->
+        <article class="learn-card">
+          <span class="learn-badge">STEP 1｜単位の基本</span>
+          <h3>「kVA（キロボルトアンペア）」とは？</h3>
+          <p>
+            <strong>kVA</strong> は、トランスや周波数変換器が<strong>「どれだけの電気の量（電圧 × 電流）を流せるか」</strong>を表す<strong>器の大きさ（皮相電力）</strong>の単位です。
+          </p>
+          <ul class="learn-list">
+            <li><strong>V（ボルト）× A（アンペア）＝ VA（ボルトアンペア）</strong></li>
+            <li>1,000 VA ＝ <strong>1 kVA</strong>（キロは1,000倍の意味）</li>
+            <li>家電の消費電力でよく見る <strong>kW（キロワット）</strong> は、実際に仕事（熱や動力）に使われる電力です。</li>
+          </ul>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>単位</th>
+                <th>呼び方</th>
+                <th>イメージ・使われ方</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono"><strong>kVA</strong></td>
+                <td>皮相電力</td>
+                <td><strong>ジョッキの大きさ</strong>（トランス・発電機の容量）</td>
+              </tr>
+              <tr>
+                <td class="mono"><strong>kW</strong></td>
+                <td>有効電力</td>
+                <td><strong>実際に飲めるビール</strong>（モーターやヒーターの消費電力）</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">
+            ※ 機器によって「力率（ビールの割合：0.8〜0.95など）」があるため、実際に使える kW は kVA より少し小さくなります（kW ＝ kVA × 力率）。
+          </p>
+        </article>
+
+        <!-- 2. どうやって計算するのか -->
+        <article class="learn-card">
+          <span class="learn-badge">STEP 2｜基本の計算式</span>
+          <h3>容量（kVA）と電流（A）の計算方法</h3>
+          <p>
+            基本は<strong>「電圧 × 電流」</strong>だけです。工場やビルで使われる<strong>三相交流（3φ）</strong>の場合は、電気の波が3つ重なっているため <strong>√3（約 1.732）</strong> を掛けます。
+          </p>
+
+          <div class="formula-box">
+            <span class="eq mono">容量 (kVA) ＝ √3 × 電圧 (V) × 電流 (A) ÷ 1000</span>
+            <span>※ 単相（1φ）のときは「√3」を掛けずにそのまま計算します。</span>
+          </div>
+
+          <div class="formula-box">
+            <span class="eq mono">電流 (A) ＝ (容量 (kVA) × 1000) ÷ (√3 × 電圧 (V))</span>
+            <span>※ 「600kVAのトランスで何A流せるか？」を知りたいときはこの式を使います。</span>
+          </div>
+
+          <p style="margin-top: 8px;">
+            <strong>大切なルール（エネルギー保存）：</strong><br />
+            トランスや周波数変換器は電圧を変える装置なので、<strong>一次側（入力）と二次側（出力）の kVA は基本的に同じ</strong>です。そのため、<strong>電圧が低い側ほど大きな電流が流れます</strong>。
+          </p>
+        </article>
+
+        <!-- 3. 仕様書・銘板の読み方 -->
+        <article class="learn-card">
+          <span class="learn-badge">STEP 3｜仕様書の読み解き</span>
+          <h3>銘板表記「3φ4W」「196/340-242/420V」の意味</h3>
+          <p>
+            海外向け設備や周波数変換器の仕様書では、以下のような記号がよく登場します。
+          </p>
+          <ul class="learn-list">
+            <li>
+              <strong>3φ4W（さんそうよんせんしき）</strong>：<br />
+              三相の電線3本（R・S・T相）に、中性線1本（N相）を加えた4本の配線方式です。
+            </li>
+            <li>
+              <strong>196/340 - 242/420V</strong>：<br />
+              スラッシュの左（196V〜242V）は「電線と中性線の間の電圧（相電圧）」、右（340V〜420V）は「電線同士の電圧（線間電圧）」を表します。<strong>kVA計算には必ず右側の「線間電圧」を使います。</strong>
+            </li>
+            <li>
+              <strong>最大電流の決まり方</strong>：<br />
+              同じ 500kVA でも、出力電圧を 420V に設定したときの定格電流は <code>500×1000 ÷ (1.732×420) ＝ 687A</code> となります。
+            </li>
+          </ul>
+        </article>
+
+        <!-- 4. 実務での注意点 -->
+        <article class="learn-card">
+          <span class="learn-badge">STEP 4｜実務の注意点</span>
+          <h3>現場で失敗しないための4つの注意点</h3>
+          <ul class="learn-list">
+            <li>
+              <strong>一次側は「電圧が下がったとき」に電流が増える</strong>：<br />
+              電源電圧が <code>380V -10%（342V）</code> に低下しても二次側が同じパワーを使うと、一次側には通常より約11%多い電流が流れます。ブレーカーや電線サイズは低い電圧側でチェックします。
+            </li>
+            <li>
+              <strong>変換効率（ロス）の考慮</strong>：<br />
+              周波数変換器やトランス自体も少し発熱して電力を消費します（効率95%前後）。入力側にはそのロス分だけ余分に電流が流れます。
+            </li>
+            <li>
+              <strong>ギリギリの容量で選ばない（余裕率）</strong>：<br />
+              定格100%ギリギリで連続運転すると発熱や寿命低下につながります。通常は計算値の <strong>1.1〜1.2倍程度</strong> の余裕を見て選定します。
+            </li>
+            <li>
+              <strong>100kVA以上は「50kVA刻み」が一般的</strong>：<br />
+              標準品のラインナップは 100, 150, 200, 250, 300... と 50kVA 刻みになることが多いため、端数が出たら切り上げて選定します。
+            </li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
+  </main>
+
+  <div class="toast" id="toast">コピーしました</div>
+
+  <script>
+    (function () {
+      const SQRT3 = Math.sqrt(3);
+      const UNDER_100_RATINGS = [1, 2, 3, 5, 7.5, 10, 15, 20, 30, 50, 75];
+      const $ = (id) => document.getElementById(id);
+
+      let phase = 3;
+      let sourceMode = "amp"; // "amp" (二次電流から容量算出) | "kva" (定格容量から入出力電流算出)
+
+      // 推奨定格の算出（100kVA未満は標準系列、100kVA以上は50kVA刻みで切り上げ）
+      function getRecommendedRating(kva) {
+        if (kva <= 0) return 0;
+        const target = kva * 0.995;
+        if (target < 100) {
+          return UNDER_100_RATINGS.find((r) => r >= target) || 100;
+        }
+        return Math.ceil(target / 50) * 50;
+      }
+
+      function fmt(n, d = 1) {
+        if (!Number.isFinite(n) || n < 0) return "0.0";
+        return n.toLocaleString("ja-JP", {
+          minimumFractionDigits: d,
+          maximumFractionDigits: d,
+        });
+      }
+
+      function calculate() {
+        const vIn = Math.max(0.1, parseFloat($("in-volt").value) || 0);
+        const vOut = Math.max(0.1, parseFloat($("out-volt").value) || 0);
+
+        const isDropOn = $("sw-drop").checked;
+        const isEffOn = $("sw-eff").checked;
+        const isMarginOn = $("sw-margin").checked;
+
+        $("row-drop").classList.toggle("is-off", !isDropOn);
+        $("row-eff").classList.toggle("is-off", !isEffOn);
+        $("row-margin").classList.toggle("is-off", !isMarginOn);
+
+        const dropPct = isDropOn ? Math.min(90, Math.max(0, parseFloat($("val-drop").value) || 0)) : 0;
+        const effPct = isEffOn ? Math.min(100, Math.max(10, parseFloat($("val-eff").value) || 100)) : 100;
+        const marginRate = isMarginOn ? Math.max(1, parseFloat($("val-margin").value) || 1) : 1;
+
+        const effRate = effPct / 100;
+        const effVIn = vIn * (1 - dropPct / 100);
+        const factor = phase === 3 ? SQRT3 : 1;
+        const factorLabel = phase === 3 ? "1.732" : "1";
+        const factorSymbol = phase === 3 ? "√3 × " : "";
+
+        const anyOptOn = isDropOn || isEffOn || isMarginOn;
+        $("opt-status").textContent = anyOptOn ? "補正あり（実務計算）" : "すべてOFF（基本計算）";
+        $("mode-basic").classList.toggle("active", !anyOptOn);
+        $("mode-practical").classList.toggle("active", anyOptOn);
+
+        $("in-stage-meta").textContent = vIn >= 6000 ? "高圧受電" : "低圧電源";
+        $("memo-phase-label").textContent = phase === 3 ? "3φ 4W/3W" : "1φ 2W/3W";
+        const ratio = vOut / vIn;
+        $("memo-volt-ratio").textContent =
+          ratio > 1.001
+            ? `昇圧比 ${fmt(ratio, 2)}`
+            : ratio < 0.999
+            ? `降圧比 ${fmt(ratio, 2)}`
+            : "変圧比 1.00";
+
+        if (sourceMode === "amp") {
+          // モードA：二次側 必要電流 (A) → 必要容量 (kVA) & 一次電流 (A)
+          const iOut = Math.max(0, parseFloat($("out-amp").value) || 0);
+
+          const baseKva = (factor * vOut * iOut) / 1000;
+          const baseInAmp = (baseKva * 1000) / (factor * vIn);
+
+          const correctedKva = (baseKva / effRate) * marginRate;
+          const diffKva = correctedKva - baseKva;
+          const stdKva = getRecommendedRating(correctedKva);
+
+          const correctedInAmp = (correctedKva * 1000) / (factor * effVIn);
+          const diffInAmp = correctedInAmp - baseInAmp;
+
+          // 中央（機器）：必要容量
+          $("res-kva").textContent = fmt(correctedKva, 1);
+          $("std-kva").textContent = `${stdKva} kVA`;
+
+          const kvaTags = [];
+          if (isEffOn) kvaTags.push(`効率${effPct}%`);
+          if (isMarginOn) kvaTags.push(`余裕${marginRate}倍`);
+          $("sub-kva-note").textContent = kvaTags.length ? kvaTags.join(" / ") : "二次側基準";
+
+          if (Math.abs(diffKva) >= 0.05) {
+            $("delta-kva").textContent = `+${fmt(diffKva, 1)} kVA`;
+            $("delta-kva").classList.remove("hidden");
+            $("base-kva-label").textContent = `補正なし: ${fmt(baseKva, 1)} kVA`;
+          } else {
+            $("delta-kva").classList.add("hidden");
+            $("base-kva-label").textContent = "";
+          }
+
+          // 左側（一次側）：一次電流
+          $("res-in-amp").textContent = fmt(correctedInAmp, 1);
+          $("sub-in-volt").textContent = isDropOn
+            ? `入力 ${fmt(effVIn, 1)}V 時 (-${dropPct}%)`
+            : `入力 ${fmt(vIn, 0)}V 時`;
+
+          if (Math.abs(diffInAmp) >= 0.05) {
+            $("delta-in-amp").textContent = `+${fmt(diffInAmp, 1)} A`;
+            $("delta-in-amp").classList.remove("hidden");
+            $("base-in-amp-label").textContent = `補正なし: ${fmt(baseInAmp, 1)} A`;
+          } else {
+            $("delta-in-amp").classList.add("hidden");
+            $("base-in-amp-label").textContent = "";
+          }
+
+          // 根拠メモ
+          $("memo1-title").textContent = "機器・必要容量 S (kVA)";
+          let kvaFormulaStr = `${factorLabel} × ${vOut} V × ${iOut} A ÷ 1000`;
+          if (isEffOn) kvaFormulaStr += ` ÷ ${fmt(effRate, 3)}`;
+          if (isMarginOn) kvaFormulaStr += ` × ${marginRate}`;
+          kvaFormulaStr += ` = ${fmt(correctedKva, 1)} kVA`;
+          $("memo1-eq").textContent = kvaFormulaStr;
+          $("memo1-base").textContent = `基本公式: S = ${factorSymbol}V_out × I_out ÷ 1000`;
+
+          $("memo2-title").textContent = "一次側 入力電流 I_in (A)";
+          $("memo2-eq").textContent = `(${fmt(correctedKva, 1)} kVA × 1000) ÷ (${factorLabel} × ${fmt(effVIn, 1)} V) = ${fmt(correctedInAmp, 1)} A`;
+          $("memo2-base").textContent = `基本公式: I_in = (S × 1000) ÷ (${factorSymbol}V_in)`;
+
+        } else {
+          // モードB：定格容量 (kVA) → 二次側・一次側の流せる電流 (A)
+          const capKva = Math.max(0.1, parseFloat($("in-kva").value) || 0);
+
+          const baseOutAmp = (capKva * 1000) / (factor * vOut);
+          const baseInAmp = (capKva * 1000) / (factor * vIn);
+
+          const usableOutAmp = baseOutAmp / marginRate;
+          const diffOutAmp = usableOutAmp - baseOutAmp;
+
+          const maxInAmp = ((capKva / effRate) * 1000) / (factor * effVIn);
+          const diffInAmp = maxInAmp - baseInAmp;
+
+          // 右側（二次側）：流せる電流（上限）
+          $("res-out-amp").textContent = fmt(usableOutAmp, 1);
+          $("sub-out-amp-note").textContent = isMarginOn
+            ? `余裕率 ${marginRate}倍適用`
+            : `定格100%時`;
+
+          if (Math.abs(diffOutAmp) >= 0.05) {
+            $("delta-out-amp").textContent = `${fmt(diffOutAmp, 1)} A`;
+            $("delta-out-amp").classList.remove("hidden");
+            $("base-out-amp-label").textContent = `定格100%: ${fmt(baseOutAmp, 1)} A`;
+          } else {
+            $("delta-out-amp").classList.add("hidden");
+            $("base-out-amp-label").textContent = "";
+          }
+
+          // 左側（一次側）：一次電流
+          $("res-in-amp").textContent = fmt(maxInAmp, 1);
+          const inTags = [isDropOn ? `入力 ${fmt(effVIn, 1)}V (-${dropPct}%)` : `入力 ${fmt(vIn, 0)}V`];
+          if (isEffOn) inTags.push(`効率${effPct}%`);
+          $("sub-in-volt").textContent = inTags.join(" / ");
+
+          if (Math.abs(diffInAmp) >= 0.05) {
+            $("delta-in-amp").textContent = `+${fmt(diffInAmp, 1)} A`;
+            $("delta-in-amp").classList.remove("hidden");
+            $("base-in-amp-label").textContent = `補正なし: ${fmt(baseInAmp, 1)} A`;
+          } else {
+            $("delta-in-amp").classList.add("hidden");
+            $("base-in-amp-label").textContent = "";
+          }
+
+          // 根拠メモ
+          $("memo1-title").textContent = "二次側 許容電流 I_out (A)";
+          let outEq = `(${capKva} kVA × 1000) ÷ (${factorLabel} × ${vOut} V)`;
+          if (isMarginOn) outEq += ` ÷ ${marginRate}`;
+          outEq += ` = ${fmt(usableOutAmp, 1)} A`;
+          $("memo1-eq").textContent = outEq;
+          $("memo1-base").textContent = `基本公式: I_out = (S × 1000) ÷ (${factorSymbol}V_out)`;
+
+          $("memo2-title").textContent = "一次側 入力電流 I_in (A)";
+          let inEq = `(${capKva} kVA`;
+          if (isEffOn) inEq += ` ÷ ${fmt(effRate, 3)}`;
+          inEq += ` × 1000) ÷ (${factorLabel} × ${fmt(effVIn, 1)} V) = ${fmt(maxInAmp, 1)} A`;
+          $("memo2-eq").textContent = inEq;
+          $("memo2-base").textContent = `基本公式: I_in = (S × 1000) ÷ (${factorSymbol}V_in)`;
+        }
+      }
+
+      // メインタブ切替（計算ツール ⇔ 初学者のための基礎知識）
+      function switchMainTab(tabName) {
+        const isCalc = tabName === "calc";
+        $("tab-calc").classList.toggle("active", isCalc);
+        $("tab-calc").setAttribute("aria-selected", String(isCalc));
+        $("tab-learn").classList.toggle("active", !isCalc);
+        $("tab-learn").setAttribute("aria-selected", String(!isCalc));
+
+        $("panel-calc").classList.toggle("active", isCalc);
+        $("panel-learn").classList.toggle("active", !isCalc);
+        $("header-mode-group").style.visibility = isCalc ? "visible" : "hidden";
+      }
+
+      $("tab-calc").addEventListener("click", () => switchMainTab("calc"));
+      $("tab-learn").addEventListener("click", () => switchMainTab("learn"));
+
+      // 起点の切替（二次電流から ⇔ 定格容量から）
+      function setSourceMode(mode) {
+        sourceMode = mode;
+        const isAmp = mode === "amp";
+        $("src-amp").classList.toggle("active", isAmp);
+        $("src-kva").classList.toggle("active", !isAmp);
+
+        $("center-calc-group").style.display = isAmp ? "flex" : "none";
+        $("center-input-group").style.display = isAmp ? "none" : "flex";
+
+        $("right-input-group").style.display = isAmp ? "flex" : "none";
+        $("right-calc-group").style.display = isAmp ? "none" : "flex";
+
+        $("sub-margin").textContent = isAmp
+          ? "連続定格余裕・将来負荷増の割り増し"
+          : "連続運転時の許容上限電流を抑制";
+        calculate();
+      }
+
+      $("src-amp").addEventListener("click", () => setSourceMode("amp"));
+      $("src-kva").addEventListener("click", () => setSourceMode("kva"));
+
+      // 相数切替
+      $("phase-3").addEventListener("click", () => {
+        phase = 3;
+        $("phase-3").classList.add("active");
+        $("phase-1").classList.remove("active");
+        calculate();
+      });
+
+      $("phase-1").addEventListener("click", () => {
+        phase = 1;
+        $("phase-1").classList.add("active");
+        $("phase-3").classList.remove("active");
+        calculate();
+      });
+
+      // ヘッダー一括切替（基本計算 ⇔ 実務補正ON）
+      $("mode-basic").addEventListener("click", () => {
+        $("sw-drop").checked = false;
+        $("sw-eff").checked = false;
+        $("sw-margin").checked = false;
+        calculate();
+      });
+
+      $("mode-practical").addEventListener("click", () => {
+        $("sw-drop").checked = true;
+        $("sw-eff").checked = true;
+        $("sw-margin").checked = true;
+        calculate();
+      });
+
+      // クイック入力ピル
+      document.querySelectorAll(".pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = $(btn.dataset.target);
+          if (target) {
+            target.value = btn.dataset.val;
+            calculate();
+          }
+        });
+      });
+
+      // 全入力・スイッチのリアルタイム反映
+      [
+        "in-volt",
+        "out-volt",
+        "out-amp",
+        "in-kva",
+        "sw-drop",
+        "val-drop",
+        "sw-eff",
+        "val-eff",
+        "sw-margin",
+        "val-margin",
+      ].forEach((id) => {
+        const el = $(id);
+        if (el) {
+          el.addEventListener("input", calculate);
+          el.addEventListener("change", calculate);
+        }
+      });
+
+      // 結果コピー
+      $("btn-copy").addEventListener("click", () => {
+        const lines =
+          sourceMode === "amp"
+            ? [
+                `【系統】${phase === 3 ? "三相(3φ)" : "単相(1φ)"}：一次 ${$("in-volt").value}V (${$("res-in-amp").textContent}A) ⇒ 容量 ${$("res-kva").textContent}kVA (目安:${$("std-kva").textContent}) ⇒ 二次 ${$("out-volt").value}V (${$("out-amp").value}A)`,
+                `【計算式】`,
+                `  容量: ${$("memo1-eq").textContent}`,
+                `  一次: ${$("memo2-eq").textContent}`,
+              ]
+            : [
+                `【系統】${phase === 3 ? "三相(3φ)" : "単相(1φ)"}：一次 ${$("in-volt").value}V (${$("res-in-amp").textContent}A) ⇒ 定格 ${$("in-kva").value}kVA ⇒ 二次 ${$("out-volt").value}V (上限:${$("res-out-amp").textContent}A)`,
+                `【計算式】`,
+                `  二次: ${$("memo1-eq").textContent}`,
+                `  一次: ${$("memo2-eq").textContent}`,
+              ];
+
+        const textarea = document.createElement("textarea");
+        textarea.value = lines.join("\n");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand("copy");
+          const toast = $("toast");
+          toast.classList.add("show");
+          setTimeout(() => toast.classList.remove("show"), 1800);
+        } catch (e) {
+          console.error(e);
+        }
+        document.body.removeChild(textarea);
+      });
+
+      // 初期計算実行
+      calculate();
+    })();
+  </script>
+</body>
+</html>
